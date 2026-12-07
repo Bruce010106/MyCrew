@@ -21,6 +21,8 @@ export interface ChatMessage {
   member?: string
   text: string
   tools?: ToolCall[]
+  /** Model that actually answered (hub messages), as reported by the CLI. */
+  model?: string
   /** Crew job behind a member message. */
   jobId?: string
   status: 'streaming' | 'done' | 'error'

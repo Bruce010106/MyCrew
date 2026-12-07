@@ -230,6 +230,21 @@ export async function startUiServer(opts: UiOptions) {
     json(res, { ok: true, stopped: p.stop(cid!) })
   })
 
+  on('GET', '/api/p/:pid/models', async (_req, res, [pid]) => json(res, await (await project(pid!)).modelSettings()))
+
+  on('POST', '/api/p/:pid/members/:role/settings', async (req, res, [pid, role]) => {
+    const p = await project(pid!)
+    const body = await readJson(req)
+    const pick = (v: unknown) => (typeof v === 'string' ? v : undefined)
+    try {
+      p.setMemberSettings(role!, { model: pick(body.model), effort: pick(body.effort) })
+    } catch (e) {
+      throw new HttpError(400, (e as Error).message)
+    }
+    send({ type: 'reloaded', project: pid })
+    json(res, p.state())
+  })
+
   on('GET', '/api/p/:pid/jobs/:jid', async (_req, res, [pid, jid]) => json(res, await (await project(pid!)).crew.jobDetail(jid!)))
 
   // crew tool calls forwarded by the MCP server inside a hub turn.

@@ -54,6 +54,9 @@ const NotifySchema = z.object({
 export const ConfigSchema = z.object({
   version: z.literal(1).default(1),
   hub: z.string().default('claude'),
+  /** Model and effort for the hub (the agent you chat with in crew ui); default: the hub agent's own. */
+  hubModel: z.string().optional(),
+  hubEffort: z.string().optional(),
   language: z.string().default('zh'),
   maxParallel: z.number().int().positive().default(3),
   agents: z.record(z.string(), AgentSchema),

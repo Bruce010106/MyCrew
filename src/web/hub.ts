@@ -19,6 +19,7 @@ export interface HubRunOptions {
 
 export type HubEvent =
   | { type: 'session'; sessionId: string }
+  | { type: 'model'; model: string }
   | { type: 'text'; text: string }
   | { type: 'tool_use'; id: string; name: string; input: unknown }
   | { type: 'tool_result'; id: string; result: string; isError: boolean }
@@ -60,6 +61,7 @@ export function runHub(o: HubRunOptions, onEvent: (e: HubEvent) => void): ChildP
   let sessionId: string | undefined
   let finished = false
   let sawText = false
+  let lastModel: string | undefined
   const finish = (e: Extract<HubEvent, { type: 'done' }>) => {
     if (finished) return
     finished = true
@@ -81,6 +83,10 @@ export function runHub(o: HubRunOptions, onEvent: (e: HubEvent) => void): ChildP
     if (ev.parent_tool_use_id) return
     if (ev.type === 'stream_event') {
       const e = ev.event
+      if (e?.type === 'message_start' && e.message?.model && e.message.model !== lastModel) {
+        lastModel = e.message.model
+        onEvent({ type: 'model', model: lastModel! })
+      }
       if (e?.type === 'content_block_start' && e.content_block?.type === 'text' && sawText) onEvent({ type: 'text', text: '\n\n' })
       if (e?.type === 'content_block_delta' && e.delta?.type === 'text_delta') {
         sawText = true

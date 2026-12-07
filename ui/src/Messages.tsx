@@ -95,7 +95,7 @@ export function MessageView({
   }
   const member = msg.role === 'member' ? members.find((m) => m.role === msg.member) : undefined
   const name = member?.displayName ?? (msg.role === 'member' ? msg.member! : hub.name)
-  const meta = member ? memberLine(member) : `${hub.model ?? '默认模型'} · ${hub.kindLabel}`
+  const meta = member ? memberLine(member) : `${msg.model ?? hub.model ?? '默认模型'} · ${hub.kindLabel}`
   const empty = !msg.text && !msg.tools?.length
   return (
     <div className="msg agent">

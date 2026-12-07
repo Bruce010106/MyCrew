@@ -37,6 +37,7 @@ export interface ChatMessage {
   member?: string
   text: string
   tools?: ToolCall[]
+  model?: string
   jobId?: string
   status: 'streaming' | 'done' | 'error'
   error?: string

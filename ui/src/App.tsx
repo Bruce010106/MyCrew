@@ -4,7 +4,8 @@ import { Avatar, timeAgo } from './bits'
 import { Composer } from './Composer'
 import { MessageView } from './Messages'
 import { AddProjectDialog, ProjectSwitcher, SystemBar } from './Projects'
-import { JobDrawer, SidePanel } from './SidePanel'
+import { JobDrawer, SidePanel, type SettingsTarget } from './SidePanel'
+import { ModelDialog } from './ModelDialog'
 import type { AppState, Chat, ChatSummary, JobSummary, Member, PermissionMode, ProjectEntry, SystemInfo } from './types'
 
 const PERMISSION_LABEL: Record<PermissionMode, string> = {
@@ -40,6 +41,7 @@ export function App() {
   const [connected, setConnected] = useState(true)
   const [adding, setAdding] = useState(false)
   const [phase, setPhase] = useState<string>()
+  const [settingsFor, setSettingsFor] = useState<SettingsTarget>()
   const pidRef = useRef(pid)
   pidRef.current = pid
   const chatIdRef = useRef(chatId)
@@ -409,11 +411,22 @@ export function App() {
       {nav}
       {main}
       {state ? (
-        <SidePanel root={state.root} hub={state.hub} members={state.members} jobs={jobs} onMention={mention} onOpenJob={setJobOpen} />
+        <SidePanel root={state.root} hub={state.hub} members={state.members} jobs={jobs} onMention={mention} onOpenJob={setJobOpen} onSettings={setSettingsFor} />
       ) : (
         <aside className="side" />
       )}
       {jobOpen && state && <JobDrawer id={jobOpen} pid={pid!} members={state.members} onClose={() => setJobOpen(undefined)} />}
+      {settingsFor && pid && (
+        <ModelDialog
+          pid={pid}
+          member={settingsFor}
+          onClose={() => setSettingsFor(undefined)}
+          onSaved={(s) => {
+            setState(s)
+            setSettingsFor(undefined)
+          }}
+        />
+      )}
       {adding && (
         <AddProjectDialog
           onClose={() => setAdding(false)}

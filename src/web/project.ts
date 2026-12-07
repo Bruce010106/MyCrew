@@ -7,6 +7,7 @@ import { ChatStore, newId, type Chat, type ChatMessage } from './chats.js'
 import { runHub } from './hub.js'
 import { KIND_LABEL, directQuestion, findMentions, mentionNote, type Member } from './mentions.js'
 import type { ProjectEntry } from './projects.js'
+import { HUB_KEY, catalog, saveMemberSettings, type KindCatalog } from './models.js'
 
 const WEB_NOTE = `\n\n## 当前环境\n你在 crew 网页里和用户对话，回答会按 Markdown 渲染。用户可以用 @ 点名团队成员；点名时消息末尾会附上成员和对应工具。派出去的任务进度会显示在网页右栏，汇报时不用重复贴完整 diff。`
 
@@ -69,8 +70,8 @@ export class Project {
       name: '总指挥',
       kind: a?.kind ?? 'claude',
       kindLabel: KIND_LABEL[a?.kind ?? 'claude'],
-      model: a?.model,
-      effort: a?.effort,
+      model: this.crew.config.hubModel ?? a?.model,
+      effort: this.crew.config.hubEffort ?? a?.effort,
       command: a?.kind === 'claude' ? a.command : undefined,
     }
   }
@@ -209,6 +210,10 @@ export class Project {
           case 'session':
             chat.hubSessionId = e.sessionId
             return
+          case 'model':
+            reply.model = e.model
+            this.pushChat(this.chats.save(chat))
+            return
           case 'text':
             reply.text += e.text
             this.send({ type: 'delta', chatId: chat.id, msgId: reply.id, text: e.text })
@@ -238,6 +243,43 @@ export class Project {
       },
     )
     this.running.set(chat.id, { kind: 'hub', child })
+  }
+
+  /** Model choices per agent kind used in this project, plus what each member is set to. */
+  async modelSettings() {
+    const kinds = new Map<string, Promise<KindCatalog>>()
+    const cat = (kind: string, command?: string) => {
+      if (!kinds.has(kind)) kinds.set(kind, catalog(kind, command))
+      return kinds.get(kind)!
+    }
+    const cfg = this.crew.config
+    const hubAgent = cfg.agents[cfg.hub]
+    const entries = [
+      {
+        key: HUB_KEY,
+        kind: hubAgent?.kind ?? 'claude',
+        // What is written where: the hub's own setting, else its agent's.
+        model: cfg.hubModel,
+        effort: cfg.hubEffort,
+        inherited: { model: hubAgent?.model, effort: hubAgent?.effort },
+        command: hubAgent?.command,
+      },
+      ...Object.entries(cfg.roles).map(([name, role]) => {
+        const agent = cfg.agents[role.agent]!
+        return { key: name, kind: agent.kind, model: role.model, effort: role.effort, inherited: { model: agent.model, effort: agent.effort }, command: agent.command }
+      }),
+    ]
+    const out: Record<string, unknown> = {}
+    for (const e of entries) {
+      const { command, ...rest } = e
+      out[e.key] = { ...rest, catalog: await cat(e.kind, command) }
+    }
+    return out
+  }
+
+  /** Changes a member's (or the hub's) model and effort in crew.yaml and applies it right away. */
+  setMemberSettings(role: string, settings: { model?: string; effort?: string }) {
+    this.crew.loaded.config = saveMemberSettings(this.crew.loaded.path, role, settings)
   }
 
   /** Stops every running turn (used on shutdown). */

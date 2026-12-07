@@ -5,6 +5,8 @@ import { api } from './api'
 import { Avatar, HUB_SEED, duration, memberLine, timeAgo } from './bits'
 import type { Hub, JobDetail, JobSummary, Member } from './types'
 
+export type SettingsTarget = { key: string; name: string; avatar?: string; seed: string; kindLabel: string }
+
 const KIND: Record<JobSummary['kind'], string> = { ask: '提问', dual_plan: '独立方案', dispatch: '派活', review: '审查' }
 const STATUS: Record<JobSummary['status'], string> = { queued: '排队', running: '进行中', done: '完成', failed: '失败' }
 
@@ -15,6 +17,7 @@ export function SidePanel({
   jobs,
   onMention,
   onOpenJob,
+  onSettings,
 }: {
   root: string
   hub: Hub
@@ -22,6 +25,7 @@ export function SidePanel({
   jobs: JobSummary[]
   onMention: (m: Member) => void
   onOpenJob: (id: string) => void
+  onSettings: (m: SettingsTarget) => void
 }) {
   const [, tick] = useState(0)
   const active = jobs.filter((j) => j.status === 'running' || j.status === 'queued')
@@ -49,23 +53,36 @@ export function SidePanel({
           <Avatar name={hub.name} seed={HUB_SEED} size={26} />
           <div className="member-info">
             <div className="member-name">{hub.name}</div>
-            <div className="dim small">{`${hub.model ?? '默认模型'} · ${hub.kindLabel}`}</div>
+            <div className="dim small">{`${hub.model ?? '默认模型'}${hub.effort ? ` · ${hub.effort}` : ''} · ${hub.kindLabel}`}</div>
           </div>
+          <button className="gear" title="设置模型" onClick={() => onSettings({ key: '__hub', name: hub.name, seed: HUB_SEED, kindLabel: hub.kindLabel })}>
+            ⚙
+          </button>
         </div>
         {members.map((m) => {
           const busy = active.some((j) => j.role === m.role)
           return (
-            <button key={m.role} className="member-row" onClick={() => onMention(m)} title={`点名 @${m.displayName}`}>
+            <div key={m.role} className="member-row clickable" onClick={() => onMention(m)} title={`点名 @${m.displayName}`}>
               <Avatar name={m.displayName} avatar={m.avatar} seed={m.role} size={26} />
               <div className="member-info">
                 <div className="member-name">
                   {m.displayName}
                   {busy && <span className="busy-dot" title="正在干活" />}
                 </div>
-                <div className="dim small">{memberLine(m)}</div>
+                <div className="dim small">{memberLine(m)}{m.effort ? ` · ${m.effort}` : ''}</div>
               </div>
               <span className={`tag ${m.access}`}>{m.access === 'worktree' ? '可改代码' : '只读'}</span>
-            </button>
+              <button
+                className="gear"
+                title="设置模型"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onSettings({ key: m.role, name: m.displayName, avatar: m.avatar, seed: m.role, kindLabel: m.kindLabel })
+                }}
+              >
+                ⚙
+              </button>
+            </div>
           )
         })}
       </section>
