@@ -1,0 +1,71 @@
+# agent-crew 团队配置（开发 crew 自己用）
+# 总指挥（hub）就是你正在对话的 Claude Code / Codex 等，它通过 MCP 工具调度下面的角色。
+version: 1
+hub: claude
+maxParallel: 3            # 同时运行的子任务上限
+
+# 可用的 agent。kind: claude | codex | agy（Antigravity CLI）| gemini | openai（任意 OpenAI 兼容接口）| mock（离线演示）
+# 不写 model 就用该 CLI 的默认模型；command 可指向其他可执行文件；extraArgs 会原样追加。
+agents:
+  claude:
+    kind: claude
+  codex:
+    kind: codex
+    # model: <模型名>
+    # effort: xhigh
+  gemini:                 # Antigravity CLI，和 Antigravity 桌面端共用登录
+    kind: agy
+    # model: <模型名，agy models 查看>
+  # gemini-cli:           # Gemini CLI 只支持 API Key（个人账号登录已停用）
+  #   kind: gemini
+  # 国产模型示例（只能当顾问/审查者，不能写代码）：
+  # deepseek:
+  #   kind: openai
+  #   baseUrl: https://api.deepseek.com/v1
+  #   model: deepseek-chat
+  #   apiKeyEnv: DEEPSEEK_API_KEY
+
+# 角色 → agent。access: readonly（只读）| worktree（在独立 git 工作树里改代码）
+# displayName / avatar / description 用于网页（crew ui）里的显示和 @ 点名
+roles:
+  advisor:                # 军师：出点子、独立出第二份方案
+    agent: gemini
+    access: readonly
+    timeoutSec: 900
+    displayName: 点子王
+    description: 出点子、独立出第二份方案
+  copywriter:             # 文案与交互顾问
+    agent: gemini
+    access: readonly
+    instructions: 你是界面文案与交互顾问，按「给谁用、要让人做成什么」来改，文案要短、像人话。
+    displayName: 文案高手
+    description: 界面文案与交互
+  worker:                 # 执行者：接口定死的独立模块（后端、算法、数据处理）
+    agent: codex
+    access: worktree
+    timeoutSec: 3600
+    displayName: 后端大师
+    description: 接口定死的独立模块
+  reviewer:               # 审查者：上线前最后一道关
+    agent: codex
+    access: readonly
+    effort: high
+    displayName: 审查官
+    description: 合并前的质量门
+
+review:
+  role: reviewer
+  base: main              # 和哪个分支比较
+  maxRounds: 2            # 超过轮数仍有阻断问题 → 推送给人拍板
+  sensitiveEffort: xhigh  # 改到敏感文件时提高审查深度
+  sensitivePaths:
+    - "**/billing/**"
+    - "**/payment*/**"
+    - "**/auth/**"
+    - "**/permission*/**"
+  blockingCategories: [算错钱, 丢数据, 越权, 发错消息, 发布事故]
+
+notify:
+  feishu:
+    webhookEnv: CREW_FEISHU_WEBHOOK   # 飞书自定义机器人 webhook 地址放在这个环境变量里
+    # secretEnv: CREW_FEISHU_SECRET   # 开启签名校验时填写
